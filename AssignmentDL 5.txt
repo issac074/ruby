@@ -1,0 +1,84 @@
+a]data preparation
+import pandas as pd
+import numpy as np
+import re
+from tensorflow.keras.preprocessing.text import Tokenizer
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, LSTM, Dense
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+from keras.utils import to_categorical
+
+data = pd.read_csv("twitter_sentiments (1).csv", names=['id', 'loc', 'label', 'text'])
+
+data.shape
+
+data.dtypes
+
+data['text']=data['text'].astype(str)
+data
+
+def clean_text(text):
+    text = text.lower()
+    text = re.sub(r"[^a-zA-Z]+", " ", text)
+    return text
+
+data["text"] = data["text"].apply(clean_text)
+data
+
+
+b]Generate training data
+comments = data["text"].tolist()
+targets = data["label"].values
+
+pd.DataFrame(targets).value_counts()
+
+tokenizer = Tokenizer(num_words=5000)
+tokenizer.fit_on_texts(comments)
+sequences = tokenizer.texts_to_sequences(comments)
+padded_sequences = pad_sequences(sequences, maxlen=200)
+
+padded_sequences.shape
+
+padded_sequences
+
+le = LabelEncoder()
+y = le.fit_transform(targets)
+y_new = to_categorical(y)
+y_new.shape
+
+x_train, x_test, y_train, y_test = train_test_split(
+    padded_sequences, y_new, test_size=0.2, random_state=0
+)
+
+x_train.shape
+x_test.shape
+
+
+c]Train model
+model = Sequential()
+model.add(Embedding(5000, 128, input_length=200))
+model.add(LSTM(64))
+model.add(Dense(4, activation='softmax'))
+
+model.compile(loss='categorical_crossentropy', optimizer="adam", metrics=['accuracy'])
+
+history = model.fit(
+    x_train, y_train,
+    epochs=3,
+    batch_size=32,
+    validation_data=(x_test, y_test)
+)
+
+
+d]Output
+new_comment = "I hate mango"
+new_sequence = tokenizer.texts_to_sequences([clean_text(new_comment)])
+padded_new_sequence = pad_sequences(new_sequence, maxlen=200)
+
+prediction = model.predict(padded_new_sequence)[0]
+
+le.inverse_transform([np.argmax(prediction)])[0]
+
+prediction
